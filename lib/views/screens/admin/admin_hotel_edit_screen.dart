@@ -4,7 +4,7 @@ import '/../models/hotel.dart';
 import '/../controllers/hotel_controller.dart';
 
 class AdminHotelEditScreen extends StatefulWidget {
-  final String? hotelId;
+  final int? hotelId;
 
   const AdminHotelEditScreen({Key? key, this.hotelId}) : super(key: key);
 
@@ -77,7 +77,7 @@ class _AdminHotelEditScreenState extends State<AdminHotelEditScreen> {
         .toList();
 
     final hotel = Hotel(
-      id: widget.hotelId ?? '',
+      id: widget.hotelId ?? 0,
       name: _nameCtrl.text,
       location: _locationCtrl.text,
       pricePerMonth: price,

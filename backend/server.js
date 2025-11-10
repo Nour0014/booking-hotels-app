@@ -274,8 +274,113 @@ app.delete('/api/hotels/:id', async (req, res) => {
   }
 });
 
+// ➕ Ajouter à la wishlist
+app.post('/api/wishlist', async (req, res) => {
+  const { user_id, hotel_id } = req.body;
+  if (!user_id || !hotel_id)
+    return res.status(400).json({ message: 'user_id et hotel_id requis' });
+
+  try {
+    // Vérifier si déjà présent
+    const existing = await pool.query(
+      'SELECT * FROM wishlist WHERE user_id=$1 AND hotel_id=$2',
+      [user_id, hotel_id]
+    );
+    if (existing.rows.length > 0)
+      return res.status(409).json({ message: 'Déjà dans la wishlist' });
+
+    // Insérer
+    await pool.query(
+      'INSERT INTO wishlist (user_id, hotel_id) VALUES ($1, $2)',
+      [user_id, hotel_id]
+    );
+
+    // Retourner l’hôtel ajouté
+    const result = await pool.query(
+      `SELECT id, name, location, stars, image_url, price_per_month
+       FROM hotels WHERE id=$1`,
+      [hotel_id]
+    );
+
+    if (result.rows.length === 0)
+      return res.status(404).json({ message: 'Hôtel non trouvé' });
+
+    const h = result.rows[0];
+    res.status(201).json({
+      id: h.id,
+      name: h.name,
+      location: h.location,
+      stars: h.stars,
+      imageUrl: h.image_url,
+      pricePerMonth: parseFloat(h.price_per_month),
+    });
+  } catch (err) {
+    console.error('❌ Erreur ajout wishlist:', err);
+    res.status(500).json({ message: 'Erreur serveur' });
+  }
+});
+
+app.get('/api/wishlist', async (req, res) => {
+  const { user_id } = req.query;
+  if (!user_id)
+    return res.status(400).json({ message: 'user_id requis' });
+
+  try {
+    const result = await pool.query(
+      `SELECT h.id,
+              h.data->>'name' AS name,
+              h.data->>'location' AS location,
+              h.data->>'stars' AS stars,
+              h.data->>'price_per_month' AS price_per_month,
+              h.data->>'image_url' AS image_url
+       FROM wishlist w
+       JOIN hotels h ON w.hotel_id = h.id
+       WHERE w.user_id = $1
+       ORDER BY w.id DESC`,
+      [user_id]
+    );
+
+    const hotels = result.rows.map(h => ({
+      id: parseInt(h.id),
+      name: h.name,
+      location: h.location,
+      stars: parseInt(h.stars),
+      price_per_month: parseFloat(h.price_per_month),
+      image_url: h.image_url, // ⚠️ garde le même format que dans /api/hotels
+    }));
+
+    res.json(hotels);
+  } catch (err) {
+    console.error('❌ Erreur récupération wishlist:', err);
+    res.status(500).json({ message: 'Erreur serveur' });
+  }
+});
+
+// ❌ Supprimer de la wishlist
+app.delete('/api/wishlist', async (req, res) => {
+  const { user_id, hotel_id } = req.query;
+  if (!user_id || !hotel_id)
+    return res.status(400).json({ message: 'user_id et hotel_id requis' });
+
+  try {
+    const result = await pool.query(
+      'DELETE FROM wishlist WHERE user_id=$1 AND hotel_id=$2 RETURNING *',
+      [user_id, hotel_id]
+    );
+
+    if (result.rows.length === 0)
+      return res.status(404).json({ message: 'Élément non trouvé' });
+
+    res.json({ success: true, deletedHotelId: parseInt(hotel_id) });
+  } catch (err) {
+    console.error('❌ Erreur suppression wishlist:', err);
+    res.status(500).json({ message: 'Erreur serveur' });
+  }
+});
+
+
 // ▶️ Lancer le serveur
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`📱 From Android emulator: http://192.168.1.198:${PORT}`);
+  console.log(`📱 From Android emulator: http://192.168.1.12:3000:${PORT}`);
 });

@@ -1,283 +1,221 @@
-// lib/screens/user/hotel_detail_page.dart
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:io';
+import 'package:http/http.dart' as http;
+import '../../models/hotel.dart';
 
-class HotelDetailPage extends StatefulWidget {
-  final String hotelId;
+class DetailPage extends StatefulWidget {
+  final int hotelId;
 
-  const HotelDetailPage({Key? key, required this.hotelId}) : super(key: key);
+  const DetailPage({super.key, required this.hotelId});
 
   @override
-  State<HotelDetailPage> createState() => _HotelDetailPageState();
+  State<DetailPage> createState() => _DetailPageState();
 }
 
-class _HotelDetailPageState extends State<HotelDetailPage> {
-  Map<String, dynamic>? _hotel;
-  bool _isLoading = true;
-  String? _error;
-
-  final String _baseUrl = 'http://192.168.1.198:3000/api/hotels'; // ← Ton IP locale
+class _DetailPageState extends State<DetailPage> {
+  Hotel? hotel;
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadHotel();
+    _fetchHotelDetail();
   }
 
-  Future<void> _loadHotel() async {
+  Future<void> _fetchHotelDetail() async {
     try {
-      final response = await http.get(Uri.parse('$_baseUrl/${widget.hotelId}'));
+      final url = Uri.parse('http://10.0.2.2:3000/api/hotels/${widget.hotelId}');
+      final response = await http.get(url);
+
       if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
         setState(() {
-          _hotel = jsonDecode(response.body);
-          _isLoading = false;
+          hotel = Hotel.fromJson(jsonData);
+          isLoading = false;
         });
       } else {
-        throw Exception('Hôtel non trouvé');
+        debugPrint('❌ Error fetching hotel: ${response.statusCode}');
+        setState(() => isLoading = false);
       }
-    } on SocketException {
-      setState(() {
-        _error = 'Pas de connexion internet';
-        _isLoading = false;
-      });
     } catch (e) {
-      setState(() {
-        _error = 'Erreur: $e';
-        _isLoading = false;
-      });
+      debugPrint('🔥 Exception: $e');
+      setState(() => isLoading = false);
     }
   }
 
-  Widget _buildImage(String imageUrl) {
-    if (imageUrl.startsWith('http')) {
-      return Image.network(
-        imageUrl,
-        height: 200,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          height: 200,
-          color: Colors.grey[200],
-          child: Center(child: Icon(Icons.broken_image, color: Colors.grey)),
+  Widget _buildStars(int stars) {
+    return Row(
+      children: List.generate(
+        5,
+            (index) => Icon(
+          index < stars ? Icons.star : Icons.star_border,
+          color: Colors.amber,
+          size: 20,
         ),
-      );
-    } else {
-      return Image.asset(
-        imageUrl,
-        height: 200,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          height: 200,
-          color: Colors.grey[200],
-          child: Center(child: Text('Image\nnon trouvée', textAlign: TextAlign.center)),
-        ),
-      );
-    }
-  }
-
-  Widget _buildFacilityTag(String text) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.grey[200],
-        borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(text, style: TextStyle(fontSize: 14)),
+    );
+  }
+
+  Widget _buildFacilities(List<String> facilities) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: facilities
+          .map((f) => Chip(
+        label: Text(f),
+        backgroundColor: Colors.blue.shade100,
+      ))
+          .toList(),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  Widget _buildReviewPlaceholder() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle("Reviews"),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Text(
+            "No reviews yet. Be the first to review!",
+            style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
+          ),
+        ),
+      ],
     );
   }
 
   @override
-
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (isLoading) {
       return Scaffold(
-        appBar: AppBar(backgroundColor: Colors.white, elevation: 0, leading: BackButton()),
-        body: Center(child: CircularProgressIndicator()),
+        appBar: AppBar(title: const Text('Loading...')),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (_error != null) {
+    if (hotel == null) {
       return Scaffold(
-        appBar: AppBar(backgroundColor: Colors.white, elevation: 0, leading: BackButton()),
-        body: Center(child: Text(_error!)),
+        appBar: AppBar(title: const Text('Hotel not found')),
+        body: const Center(child: Text('Aucun détail disponible')),
       );
-    }
-
-    final hotel = _hotel!;
-    final imageUrl = hotel['image_url'] ?? 'assets/images/default.jpg';
-
-    // 🔧 Gestion sécurisée des facilities
-    List<String> facilities = [];
-    if (hotel['facilities'] is List) {
-      facilities = hotel['facilities'].map<String>((e) => e.toString()).toList();
-    } else {
-      facilities = ['Free parking', 'WiFi'];
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.chat_bubble_outline, color: Colors.black),
-            onPressed: () {},
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
+      appBar: AppBar(title: Text(hotel!.name)),
+      body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image + Étoiles + Cœur
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: _buildImage(imageUrl),
-                ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.yellow[700],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.star, color: Colors.white, size: 16),
-                        Text(
-                          '${hotel['stars'] ?? 5}',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                        ),
-                      ],
+            // MAIN IMAGE
+            if (hotel!.imageUrl.isNotEmpty)
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                        bottomLeft: Radius.circular(20),
+                        bottomRight: Radius.circular(20)),
+                    child: hotel!.imageUrl.startsWith('http')
+                        ? Image.network(
+                      hotel!.imageUrl,
+                      height: 250,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    )
+                        : Image.asset(
+                      hotel!.imageUrl,
+                      height: 250,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.white.withOpacity(0.8),
-                    child: Icon(Icons.favorite_border, color: Colors.red),
-                  ),
-                ),
-              ],
-            ),
-
-            SizedBox(height: 16),
-
-            // Nom + Localisation + Prix
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        hotel['name'] ?? 'Sans nom',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Positioned(
+                    right: 16,
+                    top: 16,
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black45,
+                      child: IconButton(
+                        icon:
+                        const Icon(Icons.favorite_border, color: Colors.white),
+                        onPressed: () {},
                       ),
-                      SizedBox(height: 4),
+                    ),
+                  ),
+                ],
+              ),
+
+            // DETAILS
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hotel!.name,
+                    style: const TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    hotel!.location,
+                    style: const TextStyle(fontSize: 16, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildStars(hotel!.stars),
                       Text(
-                        hotel['location']?.toLowerCase() ?? 'Localisation inconnue',
-                        style: TextStyle(color: Colors.grey),
+                        "${hotel!.pricePerMonth.toStringAsFixed(2)} DT/night",
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${(hotel['price_per_month'] ?? 0).toStringAsFixed(0)} TND',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF00AEEF)),
-                    ),
-                    Text(
-                      'per month',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-
-            SizedBox(height: 24),
-
-            // Description
-            Text(
-              hotel['description'] ?? 'Aucune description disponible.',
-              style: TextStyle(fontSize: 16, height: 1.5),
-            ),
-
-            SizedBox(height: 32),
-
-            // Facilities
-            Text(
-              'HOTEL FACILITIES',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: facilities.map((f) => _buildFacilityTag(f)).toList(),
-            ),
-
-            SizedBox(height: 40),
-
-            // Total + Bouton Réservation
-            Container(
-              padding: EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Total TND ${(hotel['price_per_month'] ?? 0) * 2}',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          'for 2 months',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ],
+                  _buildSectionTitle("Description"),
+                  Text(
+                    hotel!.description,
+                    style: const TextStyle(fontSize: 16, height: 1.4),
+                  ),
+                  _buildSectionTitle("Facilities"),
+                  _buildFacilities(hotel!.facilities),
+                  const SizedBox(height: 24),
+                  Center(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        debugPrint('🛏️ Reserving hotel: ${hotel!.name}');
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue, // 💙 Blue button
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 40, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text(
+                        'Make Reservation',
+                        style: TextStyle(fontSize: 18, color: Colors.white),
+                      ),
                     ),
                   ),
-                  ElevatedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Réservation en cours...')),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xFF00AEEF),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    ),
-                    child: Text(
-                      'Reservation',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  const SizedBox(height: 24),
+                  _buildReviewPlaceholder(),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),

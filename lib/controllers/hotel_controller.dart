@@ -11,8 +11,9 @@ class HotelController extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  final String baseUrl = 'http://192.168.1.198:3000/api/hotels';
+  final String baseUrl = 'http://10.0.2.2:3000/api/hotels';
 
+  // Charger tous les hôtels
   Future<void> loadHotels() async {
     _isLoading = true;
     notifyListeners();
@@ -29,8 +30,21 @@ class HotelController extends ChangeNotifier {
       notifyListeners();
     }
   }
+//chercher hotel
+  void searchHotelsByLocation(String location) {
+    if (location.isEmpty) {
+      loadHotels(); // recharge tous les hôtels
+    } else {
+      _hotels = _hotels.where(
+              (h) => h.location.toLowerCase().contains(location.toLowerCase())
+      ).toList();
+      notifyListeners();
+    }
+  }
 
-  Future<bool> deleteHotel(String id) async {
+
+  // Supprimer un hôtel
+  Future<bool> deleteHotel(int id) async {
     try {
       final response = await http.delete(Uri.parse('$baseUrl/$id'));
       if (response.statusCode == 200) {
@@ -44,6 +58,7 @@ class HotelController extends ChangeNotifier {
     return false;
   }
 
+  // Créer un hôtel
   Future<Hotel?> createHotel(Hotel hotel) async {
     try {
       final response = await http.post(
@@ -63,6 +78,7 @@ class HotelController extends ChangeNotifier {
     return null;
   }
 
+  // Mettre à jour un hôtel
   Future<Hotel?> updateHotel(Hotel hotel) async {
     try {
       final response = await http.put(
@@ -85,8 +101,8 @@ class HotelController extends ChangeNotifier {
     return null;
   }
 
-
-  Future<Hotel?> getHotelById(String id) async {
+  // Récupérer un hôtel par ID
+  Future<Hotel?> getHotelById(int id) async {
     try {
       final response = await http.get(Uri.parse('$baseUrl/$id'));
       if (response.statusCode == 200) {

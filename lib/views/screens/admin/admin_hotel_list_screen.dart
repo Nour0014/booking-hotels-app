@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '/../models/hotel.dart';
 import '/../controllers/hotel_controller.dart';
-import '../hotel_detail_page.dart';
+import '../hotel_detail_page.dart'; // ✅ Corrigé ici
 import 'admin_hotel_edit_screen.dart';
 
 class AdminHotelListScreen extends StatelessWidget {
@@ -15,6 +15,7 @@ class AdminHotelListScreen extends StatelessWidget {
     // Charger les données au premier build (comme initState)
     if (hotelController.hotels.isEmpty && !hotelController.isLoading) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        debugPrint("🟡 Chargement initial des hôtels...");
         hotelController.loadHotels();
       });
     }
@@ -24,27 +25,27 @@ class AdminHotelListScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: Text(
+        title: const Text(
           'Gestion des Hôtels',
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: Consumer<HotelController>(
         builder: (context, controller, child) {
           if (controller.isLoading) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (controller.hotels.isEmpty) {
-            return Center(child: Text('Aucun hôtel trouvé'));
+            return const Center(child: Text('Aucun hôtel trouvé'));
           }
 
           return ListView.builder(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             itemCount: controller.hotels.length,
             itemBuilder: (context, index) {
               final hotel = controller.hotels[index];
@@ -54,13 +55,17 @@ class AdminHotelListScreen extends StatelessWidget {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: Color(0xFF00AEEF),
-        child: Icon(Icons.add, color: Colors.white),
+        backgroundColor: const Color(0xFF00AEEF),
+        child: const Icon(Icons.add, color: Colors.white),
         onPressed: () {
+          debugPrint("🟢 Navigation vers AdminHotelEditScreen...");
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => AdminHotelEditScreen()),
-          ).then((_) => hotelController.loadHotels());
+            MaterialPageRoute(builder: (_) => const AdminHotelEditScreen()),
+          ).then((_) {
+            debugPrint("🔄 Retour de l’écran d’ajout — rechargement des hôtels");
+            hotelController.loadHotels();
+          });
         },
       ),
     );
@@ -70,10 +75,10 @@ class AdminHotelListScreen extends StatelessWidget {
     final bool isNetworkImage = hotel.imageUrl.startsWith('http');
 
     return Card(
-      margin: EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: EdgeInsets.all(12),
+        padding: const EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -88,7 +93,7 @@ class AdminHotelListScreen extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     color: Colors.grey[200],
-                    child: Icon(Icons.broken_image, color: Colors.grey),
+                    child: const Icon(Icons.broken_image, color: Colors.grey),
                   ),
                 )
                     : Image.asset(
@@ -96,36 +101,36 @@ class AdminHotelListScreen extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     color: Colors.grey[200],
-                    child: Center(child: Text('Img')),
+                    child: const Center(child: Text('Img')),
                   ),
                 ),
               ),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     hotel.name,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
                     hotel.location,
-                    style: TextStyle(color: Colors.grey),
+                    style: const TextStyle(color: Colors.grey),
                   ),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Icon(Icons.star, color: Colors.yellow[700], size: 16),
-                      Text('${hotel.stars}', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Spacer(),
+                      Text('${hotel.stars}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const Spacer(),
                       Text(
                         '${hotel.pricePerMonth.toStringAsFixed(0)} TND',
-                        style: TextStyle(color: Color(0xFF00AEEF), fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFF00AEEF), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -139,53 +144,62 @@ class AdminHotelListScreen extends StatelessWidget {
                 IconButton(
                   icon: Icon(Icons.visibility, color: Colors.grey[700]),
                   onPressed: () {
+                    debugPrint("👁️ Ouverture du détail pour l’hôtel ID: ${hotel.id}");
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => HotelDetailPage(hotelId: hotel.id),
+                        builder: (_) => DetailPage(hotelId: hotel.id),
                       ),
                     );
                   },
                 ),
                 // ✏️ Modifier
                 IconButton(
-                  icon: Icon(Icons.edit, color: Colors.blue),
+                  icon: const Icon(Icons.edit, color: Colors.blue),
                   onPressed: () {
+                    debugPrint("✏️ Modification de l’hôtel ID: ${hotel.id}");
                     Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => AdminHotelEditScreen(hotelId: hotel.id),
                       ),
-                    ).then((_) => controller.loadHotels());
+                    ).then((_) {
+                      debugPrint("🔄 Retour de modification — rechargement des hôtels");
+                      controller.loadHotels();
+                    });
                   },
                 ),
                 // 🗑️ Supprimer
                 IconButton(
-                  icon: Icon(Icons.delete, color: Colors.red),
+                  icon: const Icon(Icons.delete, color: Colors.red),
                   onPressed: () async {
+                    debugPrint("🗑️ Demande de suppression pour l’hôtel ID: ${hotel.id}");
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: Text('Supprimer ?'),
+                        title: const Text('Supprimer ?'),
                         content: Text('Voulez-vous supprimer "${hotel.name}" ?'),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Annuler')),
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: Text('Supprimer', style: TextStyle(color: Colors.white)),
+                            child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
                           ),
                         ],
                       ),
                     );
 
                     if (confirm == true) {
+                      debugPrint("✅ Suppression confirmée pour ${hotel.name}");
                       final success = await controller.deleteHotel(hotel.id);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(success ? 'Hôtel supprimé' : 'Erreur suppression'),
                         ),
                       );
+                    } else {
+                      debugPrint("❌ Suppression annulée pour ${hotel.name}");
                     }
                   },
                 ),

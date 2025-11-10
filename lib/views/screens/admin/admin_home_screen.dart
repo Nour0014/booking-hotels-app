@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../admin/admin_hotel_list_screen.dart';
+import 'package:booking/views/screens/hotel_detail_page.dart';
 
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({Key? key}) : super(key: key);

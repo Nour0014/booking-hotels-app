@@ -1,6 +1,5 @@
-// lib/models/hotel.dart
 class Hotel {
-  final String id;
+  final int id;
   final String name;
   final String location;
   final double pricePerMonth;
@@ -20,33 +19,34 @@ class Hotel {
     required this.facilities,
   });
 
-  // Factory pour créer un Hotel depuis JSON
   factory Hotel.fromJson(Map<String, dynamic> json) {
     return Hotel(
-      id: json['id'].toString(), // Convertir en String si nécessaire
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
       name: json['name'] ?? '',
       location: json['location'] ?? '',
       pricePerMonth: (json['price_per_month'] as num?)?.toDouble() ?? 0.0,
-      stars: json['stars'] as int? ?? 5,
+      stars: json['stars'] is int
+          ? json['stars']
+          : int.tryParse(json['stars'].toString()) ?? 0,
       imageUrl: json['image_url'] ?? '',
       description: json['description'] ?? '',
-      facilities: (json['facilities'] as List<dynamic>?)
+      facilities: (json['facilities'] as List?)
           ?.map((e) => e.toString())
           .toList() ??
           [],
     );
   }
 
-  // Méthode pour convertir en Map (pour envoyer à l'API)
-  Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'location': location,
-      'price_per_month': pricePerMonth,
-      'description': description,
-      'stars': stars,
-      'image_url': imageUrl,
-      'facilities': facilities,
-    };
-  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'location': location,
+    'price_per_month': pricePerMonth,
+    'stars': stars,
+    'image_url': imageUrl,
+    'description': description,
+    'facilities': facilities,
+  };
 }
