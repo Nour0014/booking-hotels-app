@@ -59,5 +59,8 @@ flutter:
     - assets/images/img11 (5).jpg
     - assets/images/img11 (6).jpg
     - assets/images/mouradigamarth.jpg
-
-
+    # Payment Icons
+    - assets/icons/mastercard.png
+    - assets/icons/visa.png
+    - assets/icons/paypal.png
+    - assets/icons/payoneer.png

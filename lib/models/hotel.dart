@@ -20,19 +20,30 @@ class Hotel {
   });
 
   factory Hotel.fromJson(Map<String, dynamic> json) {
+    // Check if the data is nested in a 'data' field (JSONB from PostgreSQL)
+    final Map<String, dynamic> data;
+    if (json.containsKey('data') && json['data'] is Map<String, dynamic>) {
+      // Data comes from PostgreSQL JSONB field
+      data = json['data'];
+      data['id'] = json['id']; // Include the main ID
+    } else {
+      // Data is flat (from API or other source)
+      data = json;
+    }
+
     return Hotel(
-      id: json['id'] is int
-          ? json['id']
-          : int.tryParse(json['id'].toString()) ?? 0,
-      name: json['name'] ?? '',
-      location: json['location'] ?? '',
-      pricePerMonth: (json['price_per_month'] as num?)?.toDouble() ?? 0.0,
-      stars: json['stars'] is int
-          ? json['stars']
-          : int.tryParse(json['stars'].toString()) ?? 0,
-      imageUrl: json['image_url'] ?? '',
-      description: json['description'] ?? '',
-      facilities: (json['facilities'] as List?)
+      id: data['id'] is int
+          ? data['id']
+          : int.tryParse(data['id'].toString()) ?? 0,
+      name: data['name'] ?? '',
+      location: data['location'] ?? '',
+      pricePerMonth: (data['price_per_month'] as num?)?.toDouble() ?? 0.0,
+      stars: data['stars'] is int
+          ? data['stars']
+          : int.tryParse(data['stars'].toString()) ?? 0,
+      imageUrl: data['image_url'] ?? '',
+      description: data['description'] ?? '',
+      facilities: (data['facilities'] as List?)
           ?.map((e) => e.toString())
           .toList() ??
           [],
@@ -49,4 +60,23 @@ class Hotel {
     'description': description,
     'facilities': facilities,
   };
+
+  // Helper method to convert to JSONB format for database storage
+  Map<String, dynamic> toDatabaseJson() => {
+    'id': id,
+    'data': {
+      'name': name,
+      'location': location,
+      'price_per_month': pricePerMonth,
+      'stars': stars,
+      'image_url': imageUrl,
+      'description': description,
+      'facilities': facilities,
+    },
+  };
+
+  @override
+  String toString() {
+    return 'Hotel(id: $id, name: $name, location: $location, price: $pricePerMonth, stars: $stars)';
+  }
 }

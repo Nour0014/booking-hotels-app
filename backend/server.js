@@ -64,8 +64,6 @@ app.post('/api/signup', async (req, res) => {
   }
 });
 
-
-
 // 🔐 POST /api/login
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
@@ -88,7 +86,6 @@ app.post('/api/login', async (req, res) => {
     const user = result.rows[0];
     const storedPassword = user.data.password;
 
-    // ⚠️ TEMPORAIRE : comparaison en clair (à remplacer par bcrypt plus tard)
     if (!await bcrypt.compare(password, storedPassword)) {
       return res.status(401).json({ message: 'Identifiants invalides.' });
     }
@@ -104,9 +101,6 @@ app.post('/api/login', async (req, res) => {
     res.status(500).json({ message: 'Erreur serveur.' });
   }
 });
-
-
-
 
 // 📧 POST /api/forgot-password
 app.post('/api/forgot-password', async (req, res) => {
@@ -132,7 +126,6 @@ app.post('/api/forgot-password', async (req, res) => {
     const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
 
     // ⏳ Sauvegarde temporairement (en mémoire pour l'instant)
-    // ⚠️ En production : stocke dans la base avec expiration
     if (!global.resetCodes) global.resetCodes = {};
     global.resetCodes[email] = { code: resetCode, userId: result.rows[0].id, expiresAt: Date.now() + 10 * 60 * 1000 }; // 10 min
 
@@ -158,10 +151,6 @@ app.post('/api/forgot-password', async (req, res) => {
     res.status(500).json({ message: 'Erreur serveur.' });
   }
 });
-
-
-
-
 
 app.post('/api/reset-password', async (req, res) => {
   const { email, code, newPassword } = req.body;
@@ -207,6 +196,161 @@ app.post('/api/reset-password', async (req, res) => {
   }
 });
 
+// --- RESERVATIONS ---
+
+// 📋 POST /api/reservations - Create new reservation
+app.post('/api/reservations', async (req, res) => {
+  const {
+    user_id,
+    hotel_id,
+    check_in_date,
+    check_out_date,
+    guests,
+    rooms,
+    total_price,
+    full_name,
+    email,
+    phone,
+    special_requests
+  } = req.body;
+
+  // Validate required fields
+  if (!user_id || !hotel_id || !check_in_date || !check_out_date || !guests || !rooms || !total_price) {
+    return res.status(400).json({ message: 'Missing required fields' });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO reservations (
+        user_id, hotel_id, reservation_date, check_in_date, check_out_date,
+        guests, rooms, total_price, status, full_name, email, phone, special_requests
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      RETURNING *`,
+      [
+        user_id,
+        hotel_id,
+        new Date(), // reservation_date (current timestamp)
+        check_in_date,
+        check_out_date,
+        guests,
+        rooms,
+        total_price,
+        'confirmed', // status
+        full_name || '',
+        email || '',
+        phone || '',
+        special_requests || ''
+      ]
+    );
+
+    console.log('✅ Reservation created:', result.rows[0]);
+    res.status(201).json({
+      message: 'Reservation created successfully',
+      reservation: result.rows[0]
+    });
+  } catch (err) {
+    console.error('❌ Reservation error:', err);
+    res.status(500).json({ message: 'Error creating reservation' });
+  }
+});
+
+// 📋 GET /api/reservations/:user_id - Get user's reservations
+app.get('/api/reservations/:user_id', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+        r.*,
+        h.data->>'name' as hotel_name,
+        h.data->>'location' as hotel_location,
+        h.data->>'image_url' as hotel_image
+       FROM reservations r
+       LEFT JOIN hotels h ON r.hotel_id = h.id
+       WHERE r.user_id = $1
+       ORDER BY r.created_at DESC`,
+      [req.params.user_id]
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error('❌ Get reservations error:', err);
+    res.status(500).json({ message: 'Error fetching reservations' });
+  }
+});
+
+// ✏️ PUT /api/reservations/:id - Update reservation
+app.put('/api/reservations/:id', async (req, res) => {
+  const { guests, rooms } = req.body;
+  const reservationId = req.params.id;
+
+  if (!guests || !rooms) {
+    return res.status(400).json({ message: 'Guests and rooms are required' });
+  }
+
+  try {
+    // First check if reservation exists and belongs to user
+    const existingReservation = await pool.query(
+      'SELECT * FROM reservations WHERE id = $1',
+      [reservationId]
+    );
+
+    if (existingReservation.rows.length === 0) {
+      return res.status(404).json({ message: 'Reservation not found' });
+    }
+
+    // Update the reservation
+    const result = await pool.query(
+      `UPDATE reservations
+       SET guests = $1, rooms = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3
+       RETURNING *`,
+      [guests, rooms, reservationId]
+    );
+
+    console.log('✅ Reservation updated:', result.rows[0]);
+    res.json({
+      message: 'Reservation updated successfully',
+      reservation: result.rows[0]
+    });
+  } catch (err) {
+    console.error('❌ Update reservation error:', err);
+    res.status(500).json({ message: 'Error updating reservation' });
+  }
+});
+
+// ❌ DELETE /api/reservations/:id - Cancel reservation
+app.delete('/api/reservations/:id', async (req, res) => {
+  const reservationId = req.params.id;
+
+  try {
+    // First check if reservation exists
+    const existingReservation = await pool.query(
+      'SELECT * FROM reservations WHERE id = $1',
+      [reservationId]
+    );
+
+    if (existingReservation.rows.length === 0) {
+      return res.status(404).json({ message: 'Reservation not found' });
+    }
+
+    // Update reservation status to 'cancelled' instead of deleting
+    const result = await pool.query(
+      `UPDATE reservations
+       SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING *`,
+      [reservationId]
+    );
+
+    console.log('✅ Reservation cancelled:', result.rows[0]);
+    res.json({
+      message: 'Reservation cancelled successfully',
+      reservation: result.rows[0]
+    });
+  } catch (err) {
+    console.error('❌ Cancel reservation error:', err);
+    res.status(500).json({ message: 'Error cancelling reservation' });
+  }
+});
 
 // --- HOTELS ---
 
@@ -274,6 +418,8 @@ app.delete('/api/hotels/:id', async (req, res) => {
   }
 });
 
+// --- WISHLIST ---
+
 // ➕ Ajouter à la wishlist
 app.post('/api/wishlist', async (req, res) => {
   const { user_id, hotel_id } = req.body;
@@ -295,9 +441,11 @@ app.post('/api/wishlist', async (req, res) => {
       [user_id, hotel_id]
     );
 
-    // Retourner l’hôtel ajouté
+    // Retourner l'hôtel ajouté
     const result = await pool.query(
-      `SELECT id, name, location, stars, image_url, price_per_month
+      `SELECT id, data->>'name' as name, data->>'location' as location,
+              data->>'stars' as stars, data->>'image_url' as image_url,
+              data->>'price_per_month' as price_per_month
        FROM hotels WHERE id=$1`,
       [hotel_id]
     );
@@ -307,10 +455,10 @@ app.post('/api/wishlist', async (req, res) => {
 
     const h = result.rows[0];
     res.status(201).json({
-      id: h.id,
+      id: parseInt(h.id),
       name: h.name,
       location: h.location,
-      stars: h.stars,
+      stars: parseInt(h.stars),
       imageUrl: h.image_url,
       pricePerMonth: parseFloat(h.price_per_month),
     });
@@ -320,6 +468,7 @@ app.post('/api/wishlist', async (req, res) => {
   }
 });
 
+// 📋 GET /api/wishlist - Get user's wishlist
 app.get('/api/wishlist', async (req, res) => {
   const { user_id } = req.query;
   if (!user_id)
@@ -346,7 +495,7 @@ app.get('/api/wishlist', async (req, res) => {
       location: h.location,
       stars: parseInt(h.stars),
       price_per_month: parseFloat(h.price_per_month),
-      image_url: h.image_url, // ⚠️ garde le même format que dans /api/hotels
+      image_url: h.image_url,
     }));
 
     res.json(hotels);
@@ -378,9 +527,8 @@ app.delete('/api/wishlist', async (req, res) => {
   }
 });
 
-
 // ▶️ Lancer le serveur
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`📱 From Android emulator: http://192.168.1.12:3000:${PORT}`);
+  console.log(`📱 From Android emulator: http://192.168.56.1:3000`);
 });

@@ -1,25 +1,38 @@
-// lib/models/user.dart
 class User {
-  final int id;
-  final String username;
+  final String id;
+  final String name;
   final String email;
-  final String role;
+  final bool isAdmin;
 
   User({
     required this.id,
-    required this.username,
+    required this.name,
     required this.email,
-    required this.role,
+    required this.isAdmin,
   });
 
+  // Enhanced fromJson to match your backend response
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
-      id: json['id'] as int, // ✅ use int, not String
-      username: json['username'] ?? '',
+      id: json['id']?.toString() ?? '',
+      name: json['username'] ?? json['name'] ?? '', // Backend returns 'username'
       email: json['email'] ?? '',
-      role: json['role'] ?? 'user',
+      isAdmin: json['role'] == 'admin', // Convert 'role' to 'isAdmin'
     );
   }
 
-  bool get isAdmin => role == 'admin';
+  // Convert to JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'isAdmin': isAdmin,
+    };
+  }
+
+  @override
+  String toString() {
+    return 'User(id: $id, name: $name, email: $email, isAdmin: $isAdmin)';
+  }
 }

@@ -3,9 +3,9 @@ import pkg from 'pg';
 const { Pool } = pkg;
 
 export const pool = new Pool({
-  user: 'postgres',           // ton nom d'utilisateur PostgreSQL
-  host: 'localhost',          // ton serveur local
-  database: 'my_database',       // la base que tu as créée
-  password: 'raoua123', // ton mot de passe PostgreSQL
-  port: 5432,                 // port par défaut
+  user: 'postgres',       // PostgreSQL username
+  host: 'localhost',      // your local server
+  database: 'my_database',// the database you imported
+  password: 'raoua123',        // <-- your actual password
+  port: 5432,             // default PostgreSQL port
 });

@@ -31,7 +31,7 @@ class ReservationPage extends StatelessWidget {
             Text("Location: ${hotel.location}"),
             Text("Price per night: ${hotel.pricePerMonth} DT"),
             const SizedBox(height: 20),
-            Text("Reserved by: ${user.username}",
+            Text("Reserved by: ${user.name}", // FIXED: Changed username to name
                 style: const TextStyle(fontSize: 16)),
             const Spacer(),
             SizedBox(

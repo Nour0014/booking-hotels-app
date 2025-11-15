@@ -11,7 +11,7 @@ class HotelController extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  final String baseUrl = 'http://10.0.2.2:3000/api/hotels';
+  final String baseUrl = 'http://192.168.56.1:3000/api/hotels';
 
   // Charger tous les hôtels
   Future<void> loadHotels() async {
