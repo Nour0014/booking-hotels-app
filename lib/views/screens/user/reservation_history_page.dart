@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../controllers/auth_controller.dart';
 import '../../../services/api_service.dart';
+import 'receipt_screen.dart';
 
 class ReservationHistoryPage extends StatefulWidget {
   const ReservationHistoryPage({super.key});
@@ -66,7 +67,6 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
       final success = await ApiService.cancelReservation(reservationId);
 
       if (success) {
-        // Remove the reservation from the list
         setState(() {
           _reservations.removeWhere((res) => res['id'].toString() == reservationId);
         });
@@ -94,13 +94,22 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Edit Reservation'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Edit Reservation', style: TextStyle(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              reservation['hotel_name'] ?? 'Unknown Hotel',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                reservation['hotel_name'] ?? 'Unknown Hotel',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.blue),
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -108,6 +117,7 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
               decoration: const InputDecoration(
                 labelText: 'Number of Guests',
                 border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.people),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -117,6 +127,7 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
               decoration: const InputDecoration(
                 labelText: 'Number of Rooms',
                 border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.king_bed),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -125,7 +136,7 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -142,7 +153,6 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
                 return;
               }
 
-              // Convert reservation ID to string
               await _updateReservation(
                 reservation['id'].toString(),
                 guests,
@@ -150,7 +160,8 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
               );
               Navigator.pop(context);
             },
-            child: const Text('Save'),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -166,7 +177,6 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
       });
 
       if (result != null && result.containsKey('reservation')) {
-        // Update the reservation in the list
         setState(() {
           final index = _reservations.indexWhere((res) => res['id'].toString() == reservationId);
           if (index != -1) {
@@ -187,25 +197,48 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
     }
   }
 
+  void _viewReceipt(Map<String, dynamic> reservation) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReceiptScreen(reservation: reservation),
+      ),
+    );
+  }
+
   void _showCancelConfirmation(Map<String, dynamic> reservation) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel Reservation'),
-        content: Text(
-          'Are you sure you want to cancel your reservation at ${reservation['hotel_name']}? '
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Cancel Reservation', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
+            const SizedBox(height: 16),
+            Text(
+              'Cancel reservation at ${reservation['hotel_name']}?',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            const Text(
               'This action cannot be undone.',
+              style: TextStyle(color: Colors.grey),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep Reservation'),
+            child: const Text('Keep Reservation', style: TextStyle(color: Colors.blue)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
               Navigator.pop(context);
-              // Convert reservation ID to string
               _cancelReservation(reservation['id'].toString());
             },
             child: const Text('Cancel Reservation', style: TextStyle(color: Colors.white)),
@@ -220,6 +253,8 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
       SnackBar(
         content: Text(message),
         backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -232,215 +267,345 @@ class _ReservationHistoryPageState extends State<ReservationHistoryPage> {
         title: const Text('Booking History'),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _fetchReservations,
+            tooltip: 'Refresh',
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage.isNotEmpty
-          ? Center(
+      body: Container(
+        color: Colors.grey[50],
+        child: _isLoading
+            ? _buildLoadingState()
+            : _errorMessage.isNotEmpty
+            ? _buildErrorState()
+            : _reservations.isEmpty
+            ? _buildEmptyState()
+            : _buildReservationsList(),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const CircularProgressIndicator(color: Colors.blue),
+          const SizedBox(height: 16),
+          Text(
+            'Loading your bookings...',
+            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+            const SizedBox(height: 16),
             Text(
               _errorMessage,
-              style: const TextStyle(fontSize: 16, color: Colors.red),
+              style: TextStyle(fontSize: 16, color: Colors.grey[700]),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _fetchReservations,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.history, size: 64, color: Colors.blue[300]),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'No reservations yet',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey[700]),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Your booking history will appear here',
+              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: _fetchReservations,
-              child: const Text('Retry'),
+              onPressed: () {
+                // Navigate to search page or home
+                Navigator.pop(context);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+              child: const Text('Explore Hotels', style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
-      )
-          : _reservations.isEmpty
-          ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.history,
-              size: 64,
-              color: Colors.grey,
-            ),
-            SizedBox(height: 16),
-            Text(
-              'No reservations yet',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Your booking history will appear here',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      )
-          : RefreshIndicator(
-        onRefresh: _fetchReservations,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: _reservations.length,
-          itemBuilder: (context, index) {
-            final reservation = _reservations[index];
-            final bool canEdit = reservation['status']?.toString().toLowerCase() == 'confirmed' ||
-                reservation['status']?.toString().toLowerCase() == 'pending';
-            final bool canCancel = reservation['status']?.toString().toLowerCase() != 'cancelled';
+      ),
+    );
+  }
 
-            return Card(
-              elevation: 2,
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+  Widget _buildReservationsList() {
+    return RefreshIndicator(
+      onRefresh: _fetchReservations,
+      backgroundColor: Colors.white,
+      color: Colors.blue,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _reservations.length,
+        itemBuilder: (context, index) {
+          final reservation = _reservations[index];
+          final bool canEdit = reservation['status']?.toString().toLowerCase() == 'confirmed' ||
+              reservation['status']?.toString().toLowerCase() == 'pending';
+          final bool canCancel = reservation['status']?.toString().toLowerCase() != 'cancelled';
+          final bool canViewReceipt = reservation['status']?.toString().toLowerCase() != 'cancelled';
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            child: Card(
+              elevation: 4,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Hotel Name
-                    Text(
-                      reservation['hotel_name'] ?? 'Unknown Hotel',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    // Header with gradient
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [Colors.blue[600]!, Colors.blue[400]!],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Dates
-                    Row(
-                      children: [
-                        const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${reservation['check_in_date']} - ${reservation['check_out_date']}',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Guests and Rooms
-                    Row(
-                      children: [
-                        const Icon(Icons.people, size: 16, color: Colors.grey),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${reservation['guests']} Guest${reservation['guests'] > 1 ? 's' : ''}',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        const SizedBox(width: 16),
-                        const Icon(Icons.hotel, size: 16, color: Colors.grey),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${reservation['rooms'] ?? 1} Room${(reservation['rooms'] ?? 1) > 1 ? 's' : ''}',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Personal Info
-                    if (reservation['full_name'] != null)
-                      Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.person, size: 16, color: Colors.grey),
-                          const SizedBox(width: 8),
                           Text(
-                            reservation['full_name'],
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ],
-                      ),
-
-                    const SizedBox(height: 12),
-
-                    // Price and Status
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${reservation['total_price']} DT',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.green,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(reservation['status']),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            reservation['status']?.toString().toUpperCase() ?? 'UNKNOWN',
+                            reservation['hotel_name'] ?? 'Unknown Hotel',
                             style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.white,
+                              fontSize: 18,
                               fontWeight: FontWeight.bold,
+                              color: Colors.white,
                             ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
-                    ),
-
-                    // Booking Date
-                    const SizedBox(height: 8),
-                    Text(
-                      'Booked on: ${_formatDate(reservation['created_at'])}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-
-                    // Action Buttons
-                    if (canEdit || canCancel) ...[
-                      const SizedBox(height: 12),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (canEdit)
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.edit, size: 18),
-                                label: const Text('Edit'),
-                                onPressed: () => _editReservation(reservation),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.blue,
-                                  side: const BorderSide(color: Colors.blue),
-                                ),
-                              ),
+                          const SizedBox(height: 4),
+                          Text(
+                            reservation['hotel_location'] ?? '',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.white.withOpacity(0.9),
                             ),
-                          if (canEdit && canCancel) const SizedBox(width: 8),
-                          if (canCancel)
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                icon: const Icon(Icons.cancel, size: 18),
-                                label: const Text('Cancel'),
-                                onPressed: () => _showCancelConfirmation(reservation),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.red,
-                                  foregroundColor: Colors.white,
-                                ),
-                              ),
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
-                    ],
+                    ),
+
+                    // Content
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Status and Price
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _getStatusColor(reservation['status']).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _getStatusColor(reservation['status']).withOpacity(0.3)),
+                                ),
+                                child: Text(
+                                  reservation['status']?.toString().toUpperCase() ?? 'UNKNOWN',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: _getStatusColor(reservation['status']),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${reservation['total_price']} DT',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.green,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Booking Details
+                          _buildDetailItem(Icons.calendar_today, 'Dates',
+                              '${_formatDate(reservation['check_in_date'])} - ${_formatDate(reservation['check_out_date'])}'),
+                          const SizedBox(height: 12),
+
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDetailItem(Icons.people, 'Guests',
+                                    '${reservation['guests']} Guest${reservation['guests'] > 1 ? 's' : ''}'),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDetailItem(Icons.king_bed, 'Rooms',
+                                    '${reservation['rooms'] ?? 1} Room${(reservation['rooms'] ?? 1) > 1 ? 's' : ''}'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          if (reservation['full_name'] != null)
+                            _buildDetailItem(Icons.person, 'Booked by', reservation['full_name']),
+
+                          const SizedBox(height: 8),
+                          Text(
+                            'Booked on: ${_formatDate(reservation['created_at'])}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+
+                          // Action Buttons
+                          if (canEdit || canCancel || canViewReceipt) ...[
+                            const SizedBox(height: 16),
+                            const Divider(height: 1),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                // Receipt Button
+                                if (canViewReceipt)
+                                  Expanded(
+                                    child: _buildActionButton(
+                                      Icons.receipt_long,
+                                      'Receipt',
+                                      Colors.green,
+                                          () => _viewReceipt(reservation),
+                                    ),
+                                  ),
+                                if (canViewReceipt && (canEdit || canCancel))
+                                  const SizedBox(width: 8),
+
+                                // Edit Button
+                                if (canEdit)
+                                  Expanded(
+                                    child: _buildActionButton(
+                                      Icons.edit,
+                                      'Edit',
+                                      Colors.blue,
+                                          () => _editReservation(reservation),
+                                    ),
+                                  ),
+                                if (canEdit && canCancel)
+                                  const SizedBox(width: 8),
+
+                                // Cancel Button
+                                if (canCancel)
+                                  Expanded(
+                                    child: _buildActionButton(
+                                      Icons.cancel,
+                                      'Cancel',
+                                      Colors.red,
+                                          () => _showCancelConfirmation(reservation),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            );
-          },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDetailItem(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: Colors.grey[600]),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildActionButton(IconData icon, String text, Color color, VoidCallback onPressed) {
+    return OutlinedButton.icon(
+      icon: Icon(icon, size: 16),
+      label: Text(text),
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(vertical: 8),
       ),
     );
   }

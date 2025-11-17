@@ -116,6 +116,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         'check_in_date': _checkInDate!.toIso8601String().split('T')[0], // Format: YYYY-MM-DD
         'check_out_date': _checkOutDate!.toIso8601String().split('T')[0], // Format: YYYY-MM-DD
         'guests': int.tryParse(_guestsController.text) ?? 1,
+        'rooms': int.tryParse(_roomsController.text) ?? 1, // ADDED THIS LINE - FIXED!
         'total_price': _totalAmount,
         'full_name': _nameController.text.trim(),
         'email': _emailController.text.trim(),
